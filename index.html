@@ -1,0 +1,428 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NEVER GONNA FIND ME</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Courier+Prime:wght@400;700&family=Creepster&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --glitch-red: rgba(255, 0, 0, 0.5);
+            --glitch-blue: rgba(0, 255, 255, 0.5);
+        }
+
+        body {
+            background-color: #050505;
+            color: #d1d1d1;
+            font-family: 'Courier Prime', monospace;
+            overflow: hidden;
+            height: 100vh;
+        }
+
+        .crt-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.25) 50%), 
+                        linear-gradient(90deg, rgba(255, 0, 0, 0.06), rgba(0, 255, 0, 0.02), rgba(0, 0, 255, 0.06));
+            background-size: 100% 2px, 3px 100%;
+            pointer-events: none;
+            z-index: 50;
+        }
+
+        .flicker {
+            animation: flicker 0.15s infinite;
+        }
+
+        @keyframes flicker {
+            0% { opacity: 0.97; }
+            100% { opacity: 1; }
+        }
+
+        .glitch-text {
+            text-shadow: 2px 0 var(--glitch-red), -2px 0 var(--glitch-blue);
+            animation: glitch 3s infinite alternate-reverse;
+        }
+
+        @keyframes glitch {
+            0% { text-shadow: 2px 0 var(--glitch-red), -2px 0 var(--glitch-blue); }
+            5% { text-shadow: -3px 1px var(--glitch-red), 3px -1px var(--glitch-blue); }
+            10% { text-shadow: 2px 0 var(--glitch-red), -2px 0 var(--glitch-blue); }
+            100% { text-shadow: 2px 0 var(--glitch-red), -2px 0 var(--glitch-blue); }
+        }
+
+        #terminal-input {
+            background: transparent;
+            border: none;
+            outline: none;
+            color: #00ff41;
+            width: 100%;
+            font-family: 'Courier Prime', monospace;
+        }
+
+        .hidden-clue {
+            color: #080808;
+            user-select: none;
+            transition: color 0.5s;
+        }
+
+        .hidden-clue:hover {
+            color: #222;
+        }
+
+        .scanline {
+            width: 100%;
+            height: 100px;
+            z-index: 40;
+            background: linear-gradient(0deg, rgba(0, 0, 0, 0) 0%, rgba(255, 255, 255, 0.05) 50%, rgba(0, 0, 0, 0) 100%);
+            opacity: 0.1;
+            position: absolute;
+            bottom: 100%;
+            animation: scanline 8s linear infinite;
+        }
+
+        @keyframes scanline {
+            0% { bottom: 100%; }
+            100% { bottom: -100px; }
+        }
+
+        .static {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            opacity: 0.04;
+            pointer-events: none;
+            z-index: 60;
+        }
+
+        .custom-scrollbar::-webkit-scrollbar {
+            width: 4px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb {
+            background: #222;
+        }
+
+        #boot-screen {
+            position: fixed;
+            inset: 0;
+            background: black;
+            z-index: 100;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-direction: column;
+            cursor: pointer;
+        }
+
+        .file-loading {
+            animation: pulse-green 0.5s ease-in-out;
+        }
+
+        @keyframes pulse-green {
+            0% { background-color: transparent; }
+            50% { background-color: rgba(0, 255, 65, 0.1); }
+            100% { background-color: transparent; }
+        }
+    </style>
+</head>
+<body class="flicker flex flex-col items-center justify-center p-4">
+    <div class="crt-overlay"></div>
+    <div class="scanline"></div>
+    <canvas id="static-canvas" class="static"></canvas>
+
+    <!-- Initial Boot Interaction -->
+    <div id="boot-screen">
+        <p class="text-zinc-500 animate-pulse uppercase tracking-[0.3em] text-xs">Press Any Key to Connect</p>
+        <p class="text-[10px] text-zinc-700 mt-4 uppercase">Audio System Ready</p>
+    </div>
+
+    <!-- Main Container -->
+    <div id="main-container" class="z-10 w-full max-w-2xl border border-zinc-800 bg-black/90 p-6 md:p-10 shadow-2xl shadow-red-900/10 opacity-0 transition-opacity duration-1000">
+        
+        <!-- Header -->
+        <h1 class="glitch-text text-4xl md:text-6xl font-bold text-center mb-8 tracking-tighter" style="font-family: 'Creepster', cursive;">
+            NEVER GONNA FIND ME
+        </h1>
+
+        <!-- Terminal Display -->
+        <div id="display-area" class="mb-6 space-y-2 h-80 overflow-y-auto text-sm md:text-base border-b border-zinc-900 pb-4 custom-scrollbar">
+            <!-- Content will be typed here -->
+        </div>
+
+        <!-- Input Area -->
+        <div id="input-container" class="flex items-center space-x-2 text-green-500 font-bold opacity-0">
+            <span id="prompt-symbol">></span>
+            <input type="text" id="terminal-input" autocomplete="off" spellcheck="false">
+        </div>
+    </div>
+
+    <!-- Additional Clue Board -->
+    <div id="file-explorer" class="z-10 mt-4 w-full max-w-2xl flex gap-4 overflow-x-auto pb-2 px-2 hidden">
+        <button onclick="openFile('FILE_01', 'journal_entry.txt')" class="bg-zinc-900 text-zinc-500 px-3 py-1 text-xs border border-zinc-800 hover:text-white transition whitespace-nowrap">journal_entry.txt</button>
+        <button onclick="openFile('FILE_02', 'frequency.wav')" class="bg-zinc-900 text-zinc-500 px-3 py-1 text-xs border border-zinc-800 hover:text-white transition whitespace-nowrap">frequency.wav</button>
+        <button onclick="openFile('FILE_03', 'map_fragment.dat')" class="bg-zinc-900 text-zinc-500 px-3 py-1 text-xs border border-zinc-800 hover:text-white transition whitespace-nowrap">map_fragment.dat</button>
+    </div>
+
+    <!-- Hidden content -->
+    <div class="mt-8 text-[10px] hidden-clue italic text-center max-w-md">
+        01001101 01000101 <br>
+        THE HORIZON IS BLEEDING IN THE NORTHERN QUADRANT. <br>
+        SECRET_KEY: "AMEN"
+    </div>
+
+    <div id="secret-overlay" class="fixed inset-0 bg-black z-[100] flex items-center justify-center opacity-0 pointer-events-none transition-opacity duration-1000">
+        <div class="text-center p-8">
+            <p id="secret-text" class="text-red-700 text-5xl font-bold mb-4 glitch-text" style="font-family: 'Creepster';">INTRUSION DETECTED</p>
+            <p class="text-zinc-600 tracking-widest uppercase text-xs">The signal is being rerouted. Stay hidden.</p>
+        </div>
+    </div>
+
+    <script>
+        const input = document.getElementById('terminal-input');
+        const display = document.getElementById('display-area');
+        const overlay = document.getElementById('secret-overlay');
+        const explorer = document.getElementById('file-explorer');
+        const bootScreen = document.getElementById('boot-screen');
+        const mainContainer = document.getElementById('main-container');
+        const inputContainer = document.getElementById('input-container');
+        const staticCanvas = document.getElementById('static-canvas');
+        const ctx = staticCanvas.getContext('2d');
+
+        let isLogged = false;
+        let isTyping = false;
+        let audioCtx;
+
+        // --- Audio Engine ---
+        function initAudio() {
+            if (audioCtx) return;
+            audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            
+            // Background Drone
+            const drone = audioCtx.createOscillator();
+            const droneGain = audioCtx.createGain();
+            drone.type = 'sine';
+            drone.frequency.setValueAtTime(40, audioCtx.currentTime); // Low hum
+            droneGain.gain.setValueAtTime(0.05, audioCtx.currentTime);
+            drone.connect(droneGain);
+            droneGain.connect(audioCtx.destination);
+            drone.start();
+
+            // Periodic "Whisper" / Spooky Tone
+            setInterval(() => {
+                if (Math.random() > 0.7) {
+                    playSpookyTone();
+                }
+            }, 4000);
+        }
+
+        function playSpookyTone() {
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(100 + Math.random() * 200, audioCtx.currentTime);
+            osc.frequency.exponentialRampToValueAtTime(10, audioCtx.currentTime + 3);
+            
+            gain.gain.setValueAtTime(0, audioCtx.currentTime);
+            gain.gain.linearRampToValueAtTime(0.03, audioCtx.currentTime + 1);
+            gain.gain.linearRampToValueAtTime(0, audioCtx.currentTime + 3);
+            
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.start();
+            osc.stop(audioCtx.currentTime + 3);
+        }
+
+        function playKeySound() {
+            if (!audioCtx) return;
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = 'square';
+            osc.frequency.setValueAtTime(150, audioCtx.currentTime);
+            gain.gain.setValueAtTime(0.01, audioCtx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.1);
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.start();
+            osc.stop(audioCtx.currentTime + 0.1);
+        }
+
+        // Static Effect
+        function updateStatic() {
+            const w = window.innerWidth;
+            const h = window.innerHeight;
+            if (w <= 0 || h <= 0) return;
+            staticCanvas.width = w;
+            staticCanvas.height = h;
+            try {
+                const imageData = ctx.createImageData(w, h);
+                const data = imageData.data;
+                for (let i = 0; i < data.length; i += 4) {
+                    const val = Math.random() * 255;
+                    data[i] = val;
+                    data[i+1] = val;
+                    data[i+2] = val;
+                    data[i+3] = 255;
+                }
+                ctx.putImageData(imageData, 0, 0);
+            } catch (e) {}
+        }
+        setInterval(updateStatic, 50);
+
+        // Typing Logic
+        async function typeLine(text, colorClass = "text-zinc-300", speed = 30) {
+            isTyping = true;
+            const p = document.createElement('p');
+            p.className = colorClass;
+            display.appendChild(p);
+            
+            for (let i = 0; i < text.length; i++) {
+                p.textContent += text[i];
+                playKeySound();
+                display.scrollTop = display.scrollHeight;
+                await new Promise(r => setTimeout(r, speed + Math.random() * 20));
+            }
+            isTyping = false;
+        }
+
+        const bootLines = [
+            { text: "[BOOT] Initializing sub-routine 0x889...", class: "text-zinc-500" },
+            { text: "[AUTH] Restricted access. Identity required.", class: "text-zinc-500" },
+            { text: '"DIGGING HOLES IN THE DIGITAL DUST."', class: "text-red-600 font-bold italic" },
+            { text: "Please enter credentials or type 'GUEST' to browse public logs.", class: "text-zinc-400" }
+        ];
+
+        async function startBootSequence() {
+            initAudio();
+            bootScreen.style.display = 'none';
+            mainContainer.classList.remove('opacity-0');
+            
+            for (const line of bootLines) {
+                await typeLine(line.text, line.class);
+                await new Promise(r => setTimeout(r, 400));
+            }
+            
+            inputContainer.classList.remove('opacity-0');
+            input.focus();
+        }
+
+        window.addEventListener('keydown', startBootSequence, { once: true });
+        bootScreen.addEventListener('click', startBootSequence, { once: true });
+
+        // Command and File Data
+        const commands = {
+            'HELP': 'USER_COMMANDS: STATUS, LOOK, LISTEN, GUEST, DECODE [val], LOGIN [key]',
+            'GUEST': 'GUEST ACCESS GRANTED. TYPE "DIR" TO VIEW LOCAL FILES.',
+            'DIR': 'FILES FOUND: journal_entry.txt, frequency.wav, map_fragment.dat',
+            'STATUS': 'SECTOR: 04. VITAL SIGNS: WEAK. UPTIME: 3,402 DAYS.',
+            'LOOK': 'The walls are made of static. There is a door with "1401" carved into it.',
+            'LISTEN': 'A low hum... like a choir of thousands of bees... 53.3811, 1.4701.',
+            'AMEN': 'ACCESS GRANTED. YOU HAVE ENTERED THE INNER CIRCLE. THE CODE IS "SHIELD".',
+            'SHIELD': 'SYSTEM RECOVERY IN PROGRESS... [99%]. "We were never meant to be found."',
+            'FILE_01': 'LOG 104: They think they are watching us. But we are the ones behind the glass.',
+            'FILE_02': 'AUDIO: [CRACKLE] "...don\'t let them... [STATIC] ...the 1401 protocol is active..."',
+            'FILE_03': 'BINARY READOUT: 01010111 01001000 01011001 (WHY)',
+            '1401': 'LEGACY PROTOCOL ENGAGED. PREPARING TRANSMISSION.'
+        };
+
+        const fileMap = {
+            'JOURNAL_ENTRY.TXT': 'FILE_01',
+            'FREQUENCY.WAV': 'FILE_02',
+            'MAP_FRAGMENT.DAT': 'FILE_03'
+        };
+
+        async function openFile(id, filename) {
+            if (isTyping) return;
+            
+            display.classList.add('file-loading');
+            await typeLine(`ACCESSING: ${filename}...`, "text-yellow-600 font-bold", 10);
+            await new Promise(r => setTimeout(r, 600));
+            
+            const content = commands[id];
+            await typeLine(`[DECRYPTED]: ${content}`, "text-zinc-200 bg-zinc-900 px-1");
+            
+            setTimeout(() => {
+                display.classList.remove('file-loading');
+            }, 500);
+        }
+
+        async function runCommand(cmdText) {
+            if (isTyping) return;
+            const originalInput = cmdText.trim();
+            const cmd = originalInput.toUpperCase();
+            
+            const p = document.createElement('p');
+            p.className = 'text-green-800';
+            p.textContent = `> ${originalInput}`;
+            display.appendChild(p);
+            display.scrollTop = display.scrollHeight;
+            
+            if (fileMap[cmd]) {
+                await openFile(fileMap[cmd], originalInput.toLowerCase());
+                return;
+            }
+
+            if (cmd.startsWith('LOGIN')) {
+                const parts = cmd.split(' ');
+                const key = parts.length > 1 ? parts[1] : '';
+                if (key === 'AMEN') {
+                    isLogged = true;
+                    explorer.classList.remove('hidden');
+                    await typeLine('AUTHENTICATION SUCCESSFUL. USER: INFILTRATOR', 'text-green-400');
+                    await typeLine('SYSTEM FILES UNLOCKED.', 'text-zinc-500 italic');
+                } else {
+                    await typeLine('AUTHENTICATION FAILED. INCORRECT KEY.', 'text-red-500');
+                }
+            } else if (cmd.startsWith('DECODE')) {
+                const parts = cmd.split(' ');
+                const val = parts.length > 1 ? parts[1] : '';
+                if (val === '01001101') await typeLine('RESULT: "M"');
+                else if (val === '01000101') await typeLine('RESULT: "E"');
+                else await typeLine('ERROR: UNKNOWN CIPHER.');
+            } else if (commands[cmd]) {
+                await typeLine(commands[cmd]);
+                if (cmd === '1401') setTimeout(() => triggerSecret(), 1000);
+            } else {
+                await typeLine(`ERROR: COMMAND '${cmd}' NOT RECOGNIZED.`, 'text-red-900 text-xs');
+            }
+        }
+
+        input.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') {
+                runCommand(input.value);
+                input.value = '';
+            }
+        });
+
+        function triggerSecret() {
+            overlay.classList.remove('pointer-events-none');
+            overlay.classList.replace('opacity-0', 'opacity-100');
+            setTimeout(() => {
+                document.body.style.filter = 'invert(1)';
+                setTimeout(() => {
+                    document.body.style.filter = 'none';
+                    overlay.classList.replace('opacity-100', 'opacity-0');
+                    overlay.classList.add('pointer-events-none');
+                    const p = document.createElement('p');
+                    p.className = "text-white bg-red-900 px-1 font-bold";
+                    p.textContent = "CRITICAL SYSTEM ERROR: THE MIRROR HAS BROKEN.";
+                    display.appendChild(p);
+                    display.scrollTop = display.scrollHeight;
+                }, 100);
+            }, 3000);
+        }
+
+        document.addEventListener('mousemove', (e) => {
+            const x = (e.clientX / window.innerWidth) * 100;
+            const y = (e.clientY / window.innerHeight) * 100;
+            document.body.style.background = `radial-gradient(circle at ${x}% ${y}%, #0d0d0d 0%, #050505 60%)`;
+        });
+
+        window.addEventListener('resize', updateStatic);
+    </script>
+</body>
+</html>
